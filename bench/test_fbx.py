@@ -250,6 +250,18 @@ render(frames=4, fps=4, size=(480,480))'''
                          {"DiffuseColor", "ShininessExponent", "Bump"})
         self.assertFalse(self.export('bad=box(1) | mat(texture="missing.png")\n' + BOX).get("Texture"))
 
+    def test_triangulated_face_centre_follows_the_shape(self):
+        # A polygon with two collinear edges needs an extra point in Bob's
+        # triangulation. Its delta is the mean over the entire original ring.
+        (self.folder / "flat.obj").write_text(
+            "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n")
+        doc = self.export('w=1\nx=load("flat.obj") | scale(w,1,1)', "--shape", "w=2")
+        mesh, = doc.get("Geometry", "Mesh")
+        shape, = doc.get("Geometry", "Shape")
+        self.assertEqual(mesh.value("Vertices")[-3:], (100, 80, 0))
+        self.assertEqual(shape.value("Indexes"), (1, 2, 3, 5))
+        self.assertEqual(shape.value("Vertices")[-3:], (100, 0, 0))
+
     def test_two_clips_and_skin(self):
         doc = self.export('clips(a=1,b=0.5,once=["a","b"])\n' + RIG, "--fps", "8",
                           "--out", "copy.glb", "--out", "copy.fbx")
@@ -317,6 +329,8 @@ render(frames=4, fps=4, size=(480,480))'''
     def test_errors_leave_existing_file_intact(self):
         self.path.write_bytes(b"keep")
         for src, args in [('x=box(1) | mat(texture="missing.png")', []),
+                          ("camera((0,0,3),(0,0,0),fov=0)", []),
+                          ("w=1\nx=box(w)", ["--shape", "w=2;y=3"]),
                           ("n=10\nx=sphere(1,segs=n)", ["--shape", "n=12"]),
                           (BOX, ["--shape", "bad=3"]), ("n=0\nx=box(1+n)", ["--shape", "n=1", "--shape", "n=2"])]:
             result = self.run_bob(src, "--json", "--out", self.path, *args, ok=False)

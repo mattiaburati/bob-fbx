@@ -13,6 +13,8 @@ bob eval --scene --out lamp.fbx examples/table_lamp.pipe
 
 In Blender, choose **File → Import → FBX** and leave scale at 1. The first example contains ten meshes on a shared skeleton. In the Action Editor select `idle`, `walk`, `run`, `jump`, `turn` or `attack`. Select `eyes` and move the `blink` shape key from 0 to 1. The second example includes the lamp's scene. In Godot 4.3 or later with the ufbx importer, copy the file into a project and inspect the imported scene and AnimationPlayer.
 
+In Three.js, keep the full group returned by `FBXLoader`. The loader applies a rotation at the root to convert Z up to Y up. Version r188 reports area lights as unsupported and uses point lights for them.
+
 ## Choosing what to export
 
 | Goal | Command |

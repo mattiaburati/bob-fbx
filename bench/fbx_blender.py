@@ -190,4 +190,8 @@ hand = box(0.3) | move(0,0,2) | bind(p,"lower")'''
     animation(folder, "rig", rig)
     animation(folder, "skin_and_shape", rig.replace("box(0.3)", "box(0.3,0.3+t,0.3)"))
     animation(folder, "deform", "strip=join(box(1),box(1) | move(2,0,t))")
+    # A track may look rigid for the first half, then start deforming.
+    animation(folder, "late_deform", '''x=join(box(1),box(1) | move(2,0,max(0,t-0.5)))
+  | rot(0,0,t*120) | move(0,t,0) | pivot((1,2,-1))
+group("a/b",["x"],pivot=(3,4,0))''')
     character(folder)
