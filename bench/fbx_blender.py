@@ -155,9 +155,22 @@ def character(folder):
     meshes = [o for o in scene.objects if o.type == "MESH"]
     assert len(meshes) == 10 and all(o.find_armature() == rig for o in meshes)
     assert len(rig.data.bones) == 58
-    assert {a.name.split("|")[-1] for a in bpy.data.actions} == {"idle", "walk", "run", "jump", "turn", "attack"}
+    actions = {a.name.split("|")[-1]: a for a in bpy.data.actions}
+    assert set(actions) == {"idle", "walk", "run", "jump", "turn", "attack"}
     assert "blink" in scene.objects["eyes"].data.shape_keys.key_blocks
-    print("ok game character, 6 clips and blink")
+    # Switching actions can retain channels left unkeyed by the next one.
+    # Walk must face the same way after a turn as it did before that turn.
+    rig.animation_data.action = actions["walk"]
+    scene.frame_set(9)
+    before = points(scene.objects["sword"])
+    rig.animation_data.action = actions["turn"]
+    scene.frame_set(round(actions["turn"].frame_range[1]))
+    assert math.dist(before[0], points(scene.objects["sword"])[0]) > 0.1
+    rig.animation_data.action = actions["walk"]
+    scene.frame_set(9)
+    for a, b in zip(before, points(scene.objects["sword"]), strict=True):
+        near(a, b)
+    print("ok game character, 6 clips, action switching and blink")
 
 
 def shapes(folder):

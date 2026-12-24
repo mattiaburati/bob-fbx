@@ -50,6 +50,8 @@ Each setting is applied independently on top of the base `--set` values at the f
 
 Use `render(frames=24, fps=24)` or the CLI options `--frames` and `--fps` to sample a single take. `clips()` creates a separate animation stack for each named clip. Each starts at time zero. Bob samples the endpoint too, so 24 intervals at 24 fps cover one second. Rigid transforms use translation, unwrapped XYZ rotations and scale. The camera transform is sampled as well.
 
+When a channel moves in any clip, the other clips include keys for its value even when it stays still. For example, switching from a turn to a walk resets the character's heading. Manual `--shape` controls remain unkeyed.
+
 `bind()` exports the neutral mesh, bind pose, joint hierarchy and skin clusters. Bones ending in `_half` are part of Bob's skinning algorithm. Several meshes with the same skeleton and motion share one rig. Shape deltas operate in bind space. In a deformation with fixed vertex order and faces, changed samples become animated blend shapes. Repeated samples share their target. A change to topology or part presence can leave an unskinned part static with a warning. A skin retains the initial topology and weights. Keep these stable across frames and across explicit targets.
 
 ## Interchange details

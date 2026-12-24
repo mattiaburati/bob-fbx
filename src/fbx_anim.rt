@@ -135,9 +135,6 @@ pub fn curve(f: &mut File, node: u64, axis: usize, scalar: &'static str, home: R
 // A scalar carries the exact FBX connection name, e.g. d|FocalLength.
 // Vector curves use the three standard component names.
 fn write_keys(f: &mut File, layer: u64, target: u64, prop: &'static str, short: &str, scalar: &'static str, initial: V3, values: &Vec<V3>, scale: Real, fps: usize) {
-    if !values.iter().any(|v| v.sub(initial).len2() > rl(1e-18)) {
-        return;
-    }
     let node = curve_node(f, layer, target, prop, short, initial.mul(scale), scalar);
     for axis in 0..if scalar.is_empty() { 3 } else { 1 } {
         let mut keys = Vec::new();
@@ -170,11 +167,20 @@ pub fn animate(f: &mut File, target: u64, home: Moved, samples: &Vec<Moved>, cm:
         return;
     }
     let base = angles(home.q, V3::zero());
+    // Choose channels across all takes. If a clip leaves a joint still, key
+    // its rest pose there too. Otherwise switching actions in Blender can
+    // leave the last rotation or translation of the preceding action in place.
+    let moves = samples.iter().any(|m| m.by.sub(home.by).len2() > rl(1e-18));
+    let turns = samples.iter().any(|m| m.q.mul(home.q.inv()).v.len2() > rl(1e-24));
+    let scales = samples.iter().any(|m| m.s.sub(home.s).len2() > rl(1e-18));
     for (span, layer) in spans.iter_mut().zip(layers.iter()) {
         if *layer == 0 {
             continue;
         }
-        for (kind, prop, short, initial) in [(0, "Lcl Translation", "T", home.by), (1, "Lcl Rotation", "R", base), (2, "Lcl Scaling", "S", home.s)] {
+        for (kind, prop, short, initial, used) in [(0, "Lcl Translation", "T", home.by, moves), (1, "Lcl Rotation", "R", base, turns), (2, "Lcl Scaling", "S", home.s, scales)] {
+            if !used {
+                continue;
+            }
             let mut values: Vec<V3> = room(span.n);
             let mut prev = base;
             for k in 0..span.n {

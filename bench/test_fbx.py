@@ -289,6 +289,33 @@ render(frames=4, fps=4, size=(480,480))'''
             self.assertEqual(time, tuple(sorted(set(time))))
             self.assertEqual(len(time), len(curve.value("KeyValueFloat")))
 
+    def test_clips_reset_inactive_channels(self):
+        source = '''clips(spin=1,hold=0.5,once=["spin","hold"])
+wide=0
+amount=t if clip=="spin" else 0
+rotor=box(1,2,3) | rot(0,0,90*amount)
+strip=join(box(1),box(1) | move(2+wide,0,amount))
+light("point",at=(0,1,2),power=2+amount)'''
+        doc = self.export(source, "--fps", "4", "--scene", "--shape", "wide=1")
+        # Animated channels have matching targets in both clips. Explicit
+        # sliders are never forced back to zero by the animation.
+        layers = {l.args[0]: l.label for l in doc.get("AnimationLayer")}
+        channel = {src: layers[dst] for kind, src, dst, *_ in doc.links if kind == "OO" and dst in layers}
+        targets = {link[1]: (link[2], link[3]) for link in doc.links if link[0] == "OP" and link[1] in channel}
+        spin = [targets[k] for k, clip in channel.items() if clip == "spin"]
+        hold = [targets[k] for k, clip in channel.items() if clip == "hold"]
+        self.assertCountEqual(spin, hold)
+        self.assertCountEqual([prop for _, prop in hold], ["Lcl Rotation", "Intensity"] + ["DeformPercent"] * 4)
+        wide, = [c for c in doc.get("Deformer", "BlendShapeChannel") if c.label == "wide"]
+        self.assertNotIn(wide.args[0], [k for k, _ in hold])
+        curves = {c.args[0]: c for c in doc.get("AnimationCurve")}
+        for kind, src, dst, *_ in doc.links:
+            if channel.get(dst) == "hold" and kind == "OP":
+                curve = curves[src]
+                self.assertEqual(curve.value("KeyTime"), (0, 23093079000))
+                value = 200 if targets[dst][1] == "Intensity" else 0
+                self.assertEqual(curve.value("KeyValueFloat"), (value, value))
+
     def test_shapes_and_animated_deformation(self):
         doc = self.export("blink=0\nx=box(1,1,1-0.8*blink)", "--shape", "blink=1")
         shape, = doc.get("Geometry", "Shape")

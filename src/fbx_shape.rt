@@ -201,13 +201,18 @@ impl Track {
             f.leaf(points, 1);
             f.end(a);
             f.link(id, ch, "");
-            if self.active() {
+            // Explicit --shape sliders stay unkeyed. Animated channels must
+            // also reset to zero in clips that never use this target.
+            if self.frames.contains(&i.up()) {
                 for (span, layer) in spans.iter().zip(layers.iter()) {
+                    if *layer == 0 {
+                        continue;
+                    }
                     let mut keys = Vec::new();
                     let mut on = false;
                     for k in 0..span.n {
                         let value = *self.frames.at(span.at.plus(k)) == i.up();
-                        if value != on {
+                        if k == 0 || value != on {
                             if k > 0 && keys.last().map_or(true, |v: &(usize, Real)| v.0 < k.minus(1)) {
                                 keys.put((k.minus(1), if on { rl(100.0) } else { rl(0.0) }));
                             }
@@ -215,10 +220,12 @@ impl Track {
                             on = value;
                         }
                     }
-                    if !keys.is_empty() && *layer != 0 {
-                        let node = curve_node(f, *layer, ch, "DeformPercent", "DeformPercent", V3::zero(), "d|DeformPercent");
-                        curve(f, node, 0, "d|DeformPercent", rl(0.0), &keys, fps);
+                    let end = span.n.minus(1);
+                    if keys.last().is_some_and(|v| v.0 < end) {
+                        keys.put((end, if on { rl(100.0) } else { rl(0.0) }));
                     }
+                    let node = curve_node(f, *layer, ch, "DeformPercent", "DeformPercent", V3::zero(), "d|DeformPercent");
+                    curve(f, node, 0, "d|DeformPercent", rl(0.0), &keys, fps);
                 }
             }
         }
