@@ -34,7 +34,11 @@ release > Run workflow): it does that part again.
 The programs are experimental until people have used them. Please [report](https://github.com/Bndrwe/bob/issues) what
 does not work.
 
-## What has run elsewhere
+## Upstream platform tests
+
+The table below describes the original project. For this fork, use
+[`bench/test_fbx.py` and the importer checks](../../docs/FBX.md#build-and-verification)
+with the executable you built. The native comparison includes FBX, GLB and OBJ.
 
 | Program | Built | Run |
 |---|---|---|

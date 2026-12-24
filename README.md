@@ -344,7 +344,10 @@ Prerequisites are in [bench/README.md](bench/README.md).
 ## Building
 
 Bob is written in [Rattle](https://github.com/anthropics/rattle), Anthropic's verified systems
-language. Every source file is `.rt`.
+language. The Linux build of this fork uses Bazel 9.3.1 and
+[Rattle 3237c14](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56).
+Bootstrap that checkout first, following its own instructions. For an alternative Linux build
+with Rust 1.97, run `python3 tools/native/build.py linux` and use `target/bob-linux-rust`.
 
 - `src/*.rt`: the modeller, booleans, exporters and path tracer. Only `cli.rt` does IO; every other
   module is confined. `bazel build //:bob_proved` proves every operator, index, cast and float
@@ -354,7 +357,8 @@ language. Every source file is `.rt`.
   [kernel/README.md](kernel/README.md).
 
 ```sh
-ln -s /path/to/rattle third_party/rattle   # a checkout of anthropics/rattle, with build/rattle bootstrapped
+mkdir -p third_party
+ln -s /path/to/rattle third_party/rattle   # the repository root, containing rattle/build/rattle
 bazel build //:bob                         # optimized, proofs skipped
 bazel build //:bob_with_symbols            # with function names, for profilers
 bazel build //:bob_proved                  # proves the kernel's contracts and the whole program safe
