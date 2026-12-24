@@ -1,10 +1,10 @@
-# Exporting FBX with bob-fbx
+# Exporting FBX with Bob
 
-This fork writes FBX 7.4 binary files directly. The exporter is part of the Bob executable, works offline and needs no converter, Autodesk SDK or Blender installation. Run `bob spec fbx` for a short reference.
+Bob writes FBX 7.4 binary files directly. The exporter is part of the Bob executable, works offline and needs no converter, Autodesk SDK or Blender installation. Run `bob spec fbx` for a short reference.
 
 ## Try it
 
-Run these commands from the repository root with this fork's executable on your path. On Linux x86-64 you can substitute `./dist/bob-linux-x86_64` for `bob`.
+Run these commands from the repository root with the executable built from these sources on your path. On Linux x86-64 you can substitute `./bazel-bin/bob` for `bob`.
 
 ```sh
 bob eval --shape blink=1 --out pip.fbx examples/game_character.pipe
@@ -14,6 +14,11 @@ bob eval --scene --out lamp.fbx examples/table_lamp.pipe
 In Blender, choose **File → Import → FBX** and leave scale at 1. The first example contains ten meshes on a shared skeleton. In the Action Editor select `idle`, `walk`, `run`, `jump`, `turn` or `attack`. Select `eyes` and move the `blink` shape key from 0 to 1. The second example includes the lamp's scene. In Godot 4.3 or later with the ufbx importer, copy the file into a project and inspect the imported scene and AnimationPlayer.
 
 In Three.js, keep the full group returned by `FBXLoader`. The loader applies a rotation at the root to convert Z up to Y up. Version r188 reports area lights as unsupported and uses point lights for them.
+
+### Checking Pip in Maya and Unreal Engine
+
+- **Maya 2027**. Import one take at a time into a clean scene at 30 fps. The FBX take list has six entries. The ten skinned meshes share 58 joints. Change the `blink` weight on the eyes from 0 to 1 to close them.
+- **Unreal Engine 5.9**. Import as a skeletal mesh with animations and morph targets enabled. Interchange creates a skeleton, one skeletal mesh and six animation sequences. Look for `blink` on the mesh. The expected clip lengths in seconds are 4, 1.1, 0.7, 1.3, 1 and 1, in the order above.
 
 ## Choosing what to export
 
@@ -69,12 +74,14 @@ When a channel moves in any clip, the other clips include keys for its value eve
 Follow the [Rattle build instructions](../README.md#building) for Linux. The [native builder](../tools/native/README.md) translates the same source modules for Windows and macOS using Rust 1.97. Building for macOS needs a Mac. To check a local build on Linux, set `BOB` to its executable and run the following from the repository root.
 
 ```sh
-export BOB="$PWD/dist/bob-linux-x86_64"
+export BOB="$PWD/bazel-bin/bob"
 python3 tools/text/pack.py --check
 python3 bench/test_fbx.py -v
 python3 tools/mcp/test_mcp.py
 blender -b --factory-startup --python-exit-code 1 -P bench/fbx_blender.py
 GODOT=godot python3 bench/fbx_godot.py
 ```
+
+The full Blender script targets Blender 4.3's Python FBX importer. On Blender 5.2 the legacy importer can raise an error on `CyclesLightSettings.cast_shadow` when reading a light. Use the native importer for Pip. In a separate material test that importer read roughness but left metallic at zero.
 
 The Python tests parse the binary records directly. The optional Blender test imports the generated files, checks geometry, materials, instances and clips, and compares evaluated vertex positions against static OBJ snapshots. The optional Godot test creates a temporary project and checks the imported instances, bones, clips and shape names. Neither application is required to export a model.

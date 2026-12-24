@@ -54,6 +54,52 @@ fn coordinates(f: &mut File, sh: &Shaded, scale: Real, aspect: Real) {
     f.end(a);
 }
 
+fn next_corner(i: usize) -> usize {
+    if i % 3 == 2 { i.minus(2) } else { i.up() }
+}
+
+/// FBX stores one corner index per undirected edge. Preserve the creases
+/// already chosen by shade(), including on triangulated polygon interiors.
+fn smoothing(f: &mut File, sh: &Shaded) {
+    let mut keys = room(sh.idx.len());
+    for (i, a) in sh.idx.iter().enumerate() {
+        let b = *sh.idx.at(next_corner(i));
+        keys.put(pkey((*a).min(b), (*a).max(b)));
+    }
+    let order = sort_order(&keys);
+    let mut edges = Vec::new();
+    let mut i = 0;
+    while i < order.len() {
+        let a = *order.at(i);
+        let mut end = i.up();
+        while end < order.len() && keys.at(*order.at(end)) == keys.at(a) {
+            end = end.up();
+        }
+        let mut smooth = false;
+        if end == i.plus(2) {
+            let b = *order.at(i.up());
+            let (c, d) = if sh.idx.at(a) == sh.idx.at(b) { (b, next_corner(b)) } else { (next_corner(b), b) };
+            smooth = sh.nrm.at(a).sub(*sh.nrm.at(c)).len2() < rl(1e-12)
+                && sh.nrm.at(next_corner(a)).sub(*sh.nrm.at(d)).len2() < rl(1e-12);
+        }
+        edges.put((a.u32(), smooth));
+        i = end;
+    }
+    let idx = f.array("Edges", b'i', edges.len());
+    for (corner, _) in &edges {
+        f.raw32(*corner);
+    }
+    f.leaf(idx, 1);
+    let a = layer(f, "LayerElementSmoothing", "", "ByEdge", "Direct");
+    let values = f.array("Smoothing", b'i', edges.len());
+    for (_, smooth) in &edges {
+        f.raw32(*smooth as u32);
+    }
+    f.leaf(values, 1);
+    f.end(a);
+}
+
+
 /// Bob's triangulator sometimes adds a centroid for a face with collinear
 /// edges. Record its original ring for both skin weights and shape offsets.
 fn geometry(f: &mut File, id: u64, name: &str, mesh: &Mesh, pivot: V3, cm: Real, aspect: Real) -> Vec<(u32, Vec<usize>)> {
@@ -90,6 +136,7 @@ fn geometry(f: &mut File, id: u64, name: &str, mesh: &Mesh, pivot: V3, cm: Real,
     }
     f.leaf(ns, 1);
     f.end(normals);
+    smoothing(f, &sh);
     coordinates(f, &sh, mesh.mat.tscale, aspect);
     let mat = layer(f, "LayerElementMaterial", "", "AllSame", "IndexToDirect");
     let values = f.array("Materials", b'i', 1);
@@ -100,7 +147,7 @@ fn geometry(f: &mut File, id: u64, name: &str, mesh: &Mesh, pivot: V3, cm: Real,
     f.int(0);
     f.props(l, 1);
     f.integer("Version", 100);
-    for kind in ["LayerElementNormal", "LayerElementMaterial", "LayerElementUV"] {
+    for kind in ["LayerElementNormal", "LayerElementMaterial", "LayerElementUV", "LayerElementSmoothing"] {
         let e = f.begin("LayerElement");
         f.text("Type", kind);
         f.integer("TypedIndex", 0);

@@ -4,7 +4,7 @@
 use crate::at::{At, AtMut};
 use crate::conv::{Strict, ToF64, ToU32};
 use crate::math::*;
-use crate::text::{is, Piece};
+use crate::text::{is, st, Piece};
 
 const VERSION: u32 = 7400;
 const NULL: [u8; 13] = [0; 13];
@@ -22,6 +22,7 @@ pub struct File {
     // Source object, destination object, optional destination property.
     links: Vec<(u64, u64, &'static str)>,
     counts: Vec<(&'static str, usize, u32)>,
+    takes: Vec<(String, u64)>,
     total: usize,
     objects: usize,
 }
@@ -303,7 +304,7 @@ impl File {
     }
 
     pub fn new(fps: usize, last: usize) -> File {
-        let mut f = File { buf: Vec::new(), invalid: false, next: 1000, links: Vec::new(), counts: Vec::new(), total: 0, objects: 0 };
+        let mut f = File { buf: Vec::new(), invalid: false, next: 1000, links: Vec::new(), counts: Vec::new(), takes: Vec::new(), total: 0, objects: 0 };
         f.header(fps, last);
         let defs = f.begin("Definitions");
         f.integer("Version", 100);
@@ -320,6 +321,10 @@ impl File {
         f.end(defs);
         f.objects = f.begin("Objects");
         f
+    }
+
+    pub fn take(&mut self, name: &str, stop: u64) {
+        self.takes.put((st(name), stop));
     }
 
     pub fn finish(mut self) -> Result<Vec<u8>, String> {
@@ -342,6 +347,26 @@ impl File {
             self.leaf(a, if prop.is_empty() { 3 } else { 4 });
         }
         self.end(links);
+        // Maya enumerates takes from this index before loading the animation stacks.
+        let index = std::mem::take(&mut self.takes);
+        if !index.is_empty() {
+            let takes = self.begin("Takes");
+            self.text("Current", &index.at(0).0);
+            for (name, stop) in index {
+                let take = self.begin("Take");
+                self.string(&name);
+                self.props(take, 1);
+                self.text("FileName", &cat!(&name, ".tak"));
+                for key in ["LocalTime", "ReferenceTime"] {
+                    let range = self.begin(key);
+                    self.long(0);
+                    self.long(stop);
+                    self.leaf(range, 2);
+                }
+                self.end(take);
+            }
+            self.end(takes);
+        }
         self.buf.extend_from_slice(&NULL);
         self.buf.extend_from_slice(b"\xfa\xbc\xab\x09\xd0\xc8\xd4\x66\xb1\x76\xfb\x83\x1c\xf7\x26\x7e");
         self.raw32(0);

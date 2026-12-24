@@ -42,6 +42,10 @@ pub fn model(f: &mut File, id: u64, name: &str, kind: &str, parent: u64, home: M
     f.p_vec("Lcl Translation", "Lcl Translation", home.by.mul(cm));
     f.p_vec("Lcl Rotation", "Lcl Rotation", angles(home.q, V3::zero()));
     f.p_vec("Lcl Scaling", "Lcl Scaling", home.s);
+    // Maya needs an explicit default attribute to create a mesh, joint, light or camera.
+    if !crate::text::is(kind, "Null") {
+        f.p_int("DefaultAttributeIndex", "int", 0);
+    }
     f.p_int("RotationOrder", "enum", 0);
     f.p_int("RotationActive", "bool", 1);
     f.p_int("InheritType", "enum", 1);
@@ -63,6 +67,7 @@ pub fn layers(f: &mut File, spans: &Vec<Clip>, fps: usize) -> Vec<u64> {
         let a = f.object("AnimationStack", stack, name, "");
         let p = f.begin("Properties70");
         let stop = ticks(span.n.minus(1), fps);
+        f.take(name, stop);
         f.p_time("LocalStart", 0);
         f.p_time("LocalStop", stop);
         f.p_time("ReferenceStart", 0);

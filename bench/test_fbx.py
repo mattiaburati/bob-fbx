@@ -146,6 +146,12 @@ class TestFbx(unittest.TestCase):
         self.assertEqual(len(idx), 36)
         self.assertEqual([x < 0 for x in idx], [False, False, True] * 12)
         self.assertEqual({x if x >= 0 else ~x for x in idx}, set(range(8)))
+        # A triangulated box has twelve sharp edges and six smooth diagonals.
+        edges = mesh.value("Edges")
+        self.assertEqual(len(edges), 18)
+        smoothing = mesh["LayerElementSmoothing"]
+        self.assertEqual(smoothing.value("MappingInformationType"), "ByEdge")
+        self.assertEqual(Counter(smoothing.value("Smoothing")), {0: 12, 1: 6})
         normals = mesh["LayerElementNormal"].value("Normals")
         self.assertEqual(len(normals), 3 * len(idx))
         for i in range(0, len(normals), 3):
@@ -271,6 +277,15 @@ render(frames=4, fps=4, size=(480,480))'''
         self.assertEqual([a["name"] for a in json.loads(glb[20:20+size])["animations"]], ["a", "b"])
         self.assertEqual([n.label for n in doc.get("AnimationStack")], ["a", "b"])
         self.assertEqual([n.prop("LocalStop")[0] for n in doc.get("AnimationStack")], [46186158000, 23093079000])
+        takes = doc.nodes["Takes"]
+        self.assertEqual(takes.value("Current"), "a")
+        self.assertEqual([take.args for take in takes.all("Take")], [["a"], ["b"]])
+        for take, stack in zip(takes.all("Take"), doc.get("AnimationStack"), strict=True):
+            for key in ("LocalTime", "ReferenceTime"):
+                self.assertEqual(take[key].args, [0, stack.prop("LocalStop")[0]])
+        for model in doc.get("Model"):
+            if model.args[2] != "Null":
+                self.assertEqual(model.prop("DefaultAttributeIndex"), [0])
         self.assertEqual(len(doc.get("Model", "LimbNode")), 4)
         self.assertEqual(len(doc.get("Deformer", "Skin")), 2)
         self.assertEqual(len(doc.get("Pose")), 2)

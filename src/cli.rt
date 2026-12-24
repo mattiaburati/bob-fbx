@@ -12,7 +12,7 @@ use crate::{export, render, fbx, fbx_shape};
 use crate::conv::{Strict, ToF64, ToUsize};
 use crate::at::cold::{At, AtMut, StrSpan};
 
-const VERSION: &str = "1.2.1-fbx.1";
+const VERSION: &str = "1.2.1";
 const PROJECT_URL: &str = "https://github.com/Bndrwe/bob";
 
 #[derive(Drop)]
@@ -191,7 +191,7 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                 } else {
                     o.outs.put(v);
                 }
-                i = i.up();
+                i = i.plus(1);
             }
             "--render" | "--set" | "--shape" | "--variant" | "--ext" | "--out-dir" | "--format" => {
                 let v = next(i)?;
@@ -219,7 +219,7 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                     }
                     _ => o.out_dir = v,
                 }
-                i = i.up();
+                i = i.plus(1);
             }
             "--spp" | "--frames" | "--fps" => {
                 let n = parse_usize(&next(i)?).ok_or_else(|| cat!(a, " needs a number"))?;
@@ -229,14 +229,14 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                     "--frames" => o.frames = n,
                     _ => o.fps = n,
                 }
-                i = i.up();
+                i = i.plus(1);
             }
             "--size" => {
                 let v = next(i)?;
                 match find(&v, "x", 0) {
-                    Some(at) if find(&v, "x", at.up()).is_none() => {
+                    Some(at) if find(&v, "x", at.plus(1)).is_none() => {
                         let w = parse_usize(v.as_str().span(0, at)).ok_or_else(|| w!("bad --size").text())?;
-                        let h = parse_usize(v.as_str().span(at.up(), v.len())).ok_or_else(|| w!("bad --size").text())?;
+                        let h = parse_usize(v.as_str().span(at.plus(1), v.len())).ok_or_else(|| w!("bad --size").text())?;
                         o.size = (w, h);
                     }
                     Some(_) => return Err(w!("bad --size").text()),
@@ -246,7 +246,7 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                     }
                 }
                 discard(v);
-                i = i.up();
+                i = i.plus(1);
             }
             _ => {
                 if a.starts_with("--") {
@@ -256,7 +256,7 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                 o.scripts.put(st(a));
             }
         }
-        i = i.up();
+        i = i.plus(1);
     }
     Ok(o)
 }
@@ -541,7 +541,6 @@ fn load_images(sc: &mut Scene) -> Result<(), String> {
 }
 
 /// Radiance .hdr (run-length or flat scanlines), in linear light.
-#[inline(never)]
 fn decode_hdr(b: &[u8]) -> Option<(usize, usize, Vec<V3>)> {
     let g = |i: usize| byte(b, i);
     let mut i = 2usize;
@@ -1260,6 +1259,7 @@ fn line_face(line: &str, n: usize, k: usize) -> Vec<u32> {
 }
 
 /// An `f32` from its bits, widened; a NaN reads as 0.
+#[inline(never)]
 pub fn wide_f32(bits: u32) -> f64 {
     let x = f32::from_bits(bits);
     if x.is_nan() { 0.0 } else { x as f64 }

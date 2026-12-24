@@ -1,8 +1,6 @@
 # Bob as an MCP server
 
-For [FBX](../../docs/FBX.md), run the copy of `bob-mcp.py` from this fork with the
-`BOB` environment variable set to this fork's executable. The upstream installers below
-download the original project's binaries and MCP server.
+For [FBX](../../docs/FBX.md), point `BOB` at a build that supports `bob spec fbx`.
 
 `bob-mcp.py` lets any MCP client (Claude Desktop, Cursor, Claude Code, and others) use Bob as a
 tool. It is one Python 3 file with no dependencies (Python 3.8 or newer, standard library only).

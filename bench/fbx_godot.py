@@ -1,6 +1,6 @@
 """Import generated FBX files into a temporary project with Godot's ufbx importer.
 
-    BOB=$PWD/dist/bob-linux-x86_64 GODOT=godot python3 bench/fbx_godot.py
+    BOB=$PWD/bazel-bin/bob GODOT=godot python3 bench/fbx_godot.py
 """
 import os
 from pathlib import Path
