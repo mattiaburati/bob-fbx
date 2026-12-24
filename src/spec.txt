@@ -1,4 +1,4 @@
-Bob-Pipe (Sculta-Pipe compatible): Z up, metres, degrees, # comments. More: bob spec materials|scene|anim|rig|sculta|cli|all
+Bob-Pipe (Sculta-Pipe compatible): Z up, metres, degrees, # comments. More: bob spec materials|scene|anim|rig|sculta|fbx|cli|all
 name = shape(...) | op(...) | ...  (a line starting with | continues; _name: not exported)
  x = 0.5; def f(a, b=a*2) = expr; [e for i in range(n) if c]; a if c else b; points (x,y,z)
  + - * / // % ** sqrt sin cos tan (these take radians: sin(radians(90)) is 1) asin acos atan atan2 exp log pow int float abs floor ceil round min max len sum range linspace zip str pi radians degrees
@@ -17,7 +17,7 @@ Look: mat("preset"|color=(r,g,b),metallic=,roughness=), presets:
  light("area"|"point"|"spot"|"sun",at=,look=|dir=,power=W,size=) camera(at,look,fov=40) render(size=(w,h),spp=32)
  Defaults: studio lights, a camera framing the parts, ground. Add photo() for a photograph.
 Check: bob eval f.pipe: per part F faces, WT watertight, pieces if not 1, g genus if not 0, vol, bbox; warnings. bob-live f.pipe: live view
- Look: -q (no report) --preview --render f.png. Final: -q --render f.png --out f.glb|.stl|.obj|.3mf (only the last part; --scene: all)
+ Look: -q (no report) --preview --render f.png. Final: -q --render f.png --out f.glb|.stl|.obj|.3mf|.fbx (only the last part; --scene: all)
 Pitfalls: cyl(1,2) spans z -1..1. A cutter must pass right through or it leaves a skin.
  Solids touching only along an edge are not watertight: overlap them. Cut a hollow body's cavity after adding a handle.
 Example:
@@ -67,7 +67,7 @@ keys(t,[(0,v0),(0.5,v1),(2,v2,"in")],ease="smooth",loop=false|true|"pingpong"): 
 part | follow(path,u,bank=0): puts a part (or pose) made at the origin facing -y at u (0..1) of a smooth curve through the points, heading along it; bank=m/s leans into turns
  follow(path,u) alone gives [point, turn, length]: camera(follow(path,u)[0], target); a path that ends at its first point goes round
 f.png writes f_0000.png f_0001.png ...; f.gif loops; f.y4m raw video (ffmpeg -i f.y4m f.mp4)
---out f.glb has a clip of the frames: parts that move, turn or scale, bound parts (more: rig) and the camera. A part whose shape changes stays a still. STL, OBJ and 3MF have frame 0
+--out f.glb has a clip of the frames: parts that move, turn or scale, bound parts (more: rig) and the camera. FBX also animates changes of shape with fixed topology. STL, OBJ and 3MF have frame 0
 each frame is a full render: try --preview --frames 4 first
 Example:
  render(frames=72, fps=24, shutter=0.5)
@@ -89,7 +89,7 @@ reach(pose,"foot_l",(x,y,z),bend=(0,-1,0),turn=(rx,ry,rz)): bends the two bones 
 cycle(rig,"walk",n,style=1): the pose after n cycles; without n, as fast as life. biped and quadruped: walk run idle; biped, n 0..1: jump turn wave attack; bird: flap glide. style= is how large the moves are, stride=m the ground a cycle covers
  It stays on the spot; path=[points] walks along them with planted feet, travel=true goes straight on
  mix it: pose(cycle(...),head=(0,0,20)), keys(t,[(0,walk),(1,run)]) between two poses
-clips("idle","walk","jump",spin=1.5), first in the script, for games: --out f.glb has these clips by name, each from t=0 with its name in `clip`; own ones need their seconds
+clips("idle","walk","jump",spin=1.5), first in the script, for games: --out f.glb or f.fbx has these clips by name, each from t=0 with its name in `clip`; own ones need their seconds
  p = cycle(rig,clip) if clip!="spin" else pose(rig,hips=(0,0,240*t)). All repeat but jump turn wave attack and once=["spin"]; Godot repeats names that end in _loop
  skeleton(...,root=true): a bone on the ground that path= and travel= move; names="humanoid" (Unity, Godot, VRM)|"mixamo"|"unreal"; add=[("weapon",head,tail,"hand_r","socket")] to attach things
  detail levels: body_LOD0 = _b | bind(p), body_LOD1 = _b | decimate(0.3) | bind(p)
@@ -98,7 +98,7 @@ p = jiggle(p,["tail","ear_l"],stiffness=3,damping=0.2): these bones and those af
 bone(pose,"hand_l",along=0): the point of a posed bone, 0 its joint, 1 its end
 part | bind(pose): bends the part, modelled around the skeleton at rest, with automatic weights: best for one closed mesh (remesh() makes one). bind(pose,"head") or a list: with those bones only (eyes, hats)
  bind after every change of shape; smooth() and mat() can follow
---out f.glb writes all bound parts with a skin and a clip of the frames, at rest facing +z; it loops if the pose repeats after frames/fps seconds
+--out f.glb or f.fbx writes all bound parts with a skin and a clip of the frames, at rest facing +z; it loops if the pose repeats after frames/fps seconds
 Example (waves):
  render(frames=24, fps=24)
  rig = skeleton("biped", 1.7, forearm_l=(0.36,0,1.13), hand_l=(0.5,0,0.93))
@@ -125,8 +125,8 @@ resample(pts,segs=24,cubic=true,smooth=0): an open path as segs+1 points, evenly
 bezier(pts,segs=24) spline(pts,n=8,closed=false): smooth 2D/3D curves for paths and profiles
 nurbs(pts,degree=3,segs=32,weights=[...]) (alias bspline; degree 1 to 5): a curve from the first point to the last, pulled toward the others, harder by a larger weight
 inst(part,at=[...],rot=,scale=,name=): copies as parts name_0 name_1 ... (name: the part's)
-group("a/b",["part",...],pivot=(x,y,z)): GLB parent nodes a > b over the parts (a name takes its inst copies); pivot= is the node origin (hinge, joint)
-pivot("origin"|"center"|"base"|(x,y,z)): the part's node origin in a GLB; pivot("base") as a statement: the default of all parts
+group("a/b",["part",...],pivot=(x,y,z)): GLB/FBX parent nodes a > b over the parts (a name takes its inst copies); pivot= is the node origin (hinge, joint)
+pivot("origin"|"center"|"base"|(x,y,z)): the part's node origin in GLB/FBX; pivot("base") as a statement: the default of all parts
 inset(top|bottom|sides|left|right|front|back|all,amt,depth=0) borders each selected face (depth above 0 raises it)
 bisect(normal=(0,0,1),offset=0,clear_inner=false) keeps the side opposite the normal; offset is signed distance
 remesh(voxel_size=0) rebuilds a quad surface (0: bbox diagonal / 28)
@@ -136,20 +136,32 @@ tube(...,segs=12) arc_tube(...,segs=24): ring segments; sphere and torus take ri
 deform(bend|twist|taper,axis=z,angle=45) (taper: factor=0.5) deform(curve,path=[(x,y,z),...],axis=z) deform(lattice,corners=[8 absolute pts in (x,y,z) bit order]); subdivs= refines (not lattice)
 solidify(t,offset=-1,open_top=false) subsurf(levels,crease=0); bevel(vertical) rounds a prism's inner corners too
 Sculta names work too: cube cylinder uvsphere tube_cyl lathe prism ngon helix text translate rotate chamfer hollow subdivide union subtract difference material instance remove unit rad lamp sky settings, radius= segments= width=...
+@fbx
+bob eval --scene --out scene.fbx scene.pipe
+bob eval --shape blink=1 --out pip.fbx examples/game_character.pipe
+ FBX 7.4 binary, Z up, centimetres converted from units(). --out selects the last part or the bound parts. --scene includes all.
+ Choose --format fbx for another suffix or --ext fbx for a batch. This is an export format. load() and inspect read OBJ and STL.
+ Meshes have normals, UVs (OBJ or a box projection), materials and embedded PNG maps. group(), pivot(), inst(), lights and camera are supported.
+ Use render(frames=...,fps=...) or clips() for animation. Transform and camera motion, skeletons and fixed-topology deformations are sampled.
+ --shape blink=1 reruns the script with the top-level assignment blink=1 and adds a relative shape named blink. Repeat with other names.
+ Keep each part's name, point order and faces fixed. Skin weights come from the first frame. Shape offsets apply before the bones move.
+ Procedural shaders use a mean colour. Fur, weather and the world background are render effects. Some readers ignore extra material fields.
+
 @cli
-bob eval [--json|--full] [--strict|--no-strict] [--out f.glb|.stl|.obj|.3mf]... [--format glb|stl|obj|3mf] [--render f.png|.gif|.y4m] [--preview] [--scene] [--spp N] [--size WxH] [--frames N] [--fps F] [--set name=value]... [script|-]
-bob eval [options] [--out-dir DIR] [--ext glb|stl|obj|3mf|png]... [--variant "a=1;b=2"]... a.pipe b.pipe ...   bob render --out f.png|.gif|.y4m [options] script   bob inspect [--json] f.stl|f.obj   bob spec [topic]   bob version
+bob eval [--json|--full] [--strict|--no-strict] [--out f.glb|.stl|.obj|.3mf|.fbx]... [--format glb|stl|obj|3mf|fbx] [--shape name=value]... [--render f.png|.gif|.y4m] [--preview] [--scene] [--spp N] [--size WxH] [--frames N] [--fps F] [--set name=value]... [script|-]
+bob eval [options] [--out-dir DIR] [--ext glb|stl|obj|3mf|fbx|png]... [--variant "a=1;b=2"]... a.pipe b.pipe ...   bob render --out f.png|.gif|.y4m [options] script   bob inspect [--json] f.stl|f.obj   bob spec [topic]   bob version
  --json: {"ok","elapsed_ms","parts":{name:{faces,watertight,volume,bbox_min,bbox_max}}} to 4 digits; a part adds components if not 1, genus if not 0,
   material if set, boundary_edges, non_manifold_edges, open_at if leaky; then lights, warnings, log, written, render if any. Error: {"ok":false,"error":"line L col C: ..."}
  inspect --json reads one STL or OBJ and returns exact part diagnostics; on error it returns {"ok":false,"error":...} and exits 1.
  volume(p) and bbox(p) return numbers; section(part,z), clearance(a,b), print(...) write to "log"
  Without --json: a line per part (WT=NO leaks: NM, B count bad edges, open_at is one); 3 or more numbered parts with the same checks are one line, leaf_0..93, with the box of all (sizes vary: not mere copies). -q: only errors and the warnings of the script
- --full: every field (verts tris surface_area eval_ms), exact. --out writes the last part or all bound to a skeleton, --scene all (GLB keeps lights, camera). --preview: 400 px, 8 spp
+ --full: every field (verts tris surface_area eval_ms), exact. --out writes the last part or all bound to a skeleton, --scene all (GLB and FBX keep lights, camera). --preview: 400 px, 8 spp
  3MF: watertight parts only, in mm (from units()), each with its name and colour
  --no-strict builds a self-crossing extrude2d/revolve outline with a warning instead of an error
  --help prints this usage (also for eval and render); version and --version also print https://github.com/Bndrwe/bob
  --set w=2 (or "w=2;top=\"steel\""): the value, any expression, replaces the script's first top-level w = ...; an unknown name is an error
- --format glb|stl|obj|3mf selects the type written by --out regardless of its suffix, such as model.glb.tmp; batch runs use --ext instead
+ --shape blink=1 adds an FBX blend shape using one top-level setting. Repeat for other settings. Keep the same vertices and faces.
+ --format glb|stl|obj|3mf|fbx selects the type written by --out regardless of its suffix, such as model.glb.tmp; batch runs use --ext instead
  --visibility (with --json): adds "visibility":{"width":W,"height":H,"parts":{name:{"visible_pixels":N,"visible_bbox_px":[l,t,r,b]|null}}}
   one ray per pixel centre through the scene camera and size; first surface hit counts, glass too, ground can hide but is not a part
  Batch: several scripts, --out-dir, --ext or --variant run each script (and each variant: the --variant sets on top of --set) in one process,

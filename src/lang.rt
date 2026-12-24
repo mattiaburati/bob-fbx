@@ -914,7 +914,7 @@ pub struct RenderSettings {
     pub transparent: bool,
 }
 
-/// Only collected for scene GLBs. Each placement follows the same slot in parts,
+/// Collected for GLB and FBX scene export. Each placement follows the same slot in parts,
 /// including replacement and deletion. Other exporters keep the world-space meshes.
 #[derive(Drop)]
 pub struct GlbInstances {

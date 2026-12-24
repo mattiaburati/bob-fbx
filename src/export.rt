@@ -546,7 +546,7 @@ fn zip(files: [(&str, &str); 3]) -> Vec<u8> {
 // ------------------------------------------------------------------ glTF
 
 /// The colour of a material where Bob's procedural shaders are unknown: the pattern's mean.
-fn mean_color(mt: &Material) -> V3 {
+pub fn mean_color(mt: &Material) -> V3 {
     if mt.shader.is_empty() { mt.color } else { mt.color.add(mt.color2).mul(rl(0.5)) }
 }
 
@@ -603,7 +603,7 @@ impl Piece for Yup {
 
 /// The group part `name` is in, from its last group() ("": none).
 #[inline(never)]
-fn group_of<'a>(tags: &'a Vec<(String, String, V3)>, name: &str) -> &'a str {
+pub fn group_of<'a>(tags: &'a Vec<(String, String, V3)>, name: &str) -> &'a str {
     let mut g = "";
     for (p, h, _) in tags {
         if is(p, name) {
@@ -615,7 +615,7 @@ fn group_of<'a>(tags: &'a Vec<(String, String, V3)>, name: &str) -> &'a str {
 
 /// The path above group `g` ("a" for "a/b", "" for "a").
 #[inline(never)]
-fn parent(g: &str) -> &str {
+pub fn parent(g: &str) -> &str {
     let b = g.as_bytes();
     let mut i = b.len();
     while i > 0 && *b.at(i.minus(1)) != b'/' {
@@ -627,7 +627,7 @@ fn parent(g: &str) -> &str {
 /// Where group `g` has its origin: the last pivot= given to it or, failing that, to the nearest
 /// group above it.
 #[inline(never)]
-fn origin(tags: &Vec<(String, String, V3)>, g: &str) -> V3 {
+pub fn origin(tags: &Vec<(String, String, V3)>, g: &str) -> V3 {
     let (b, mut best) = (g.as_bytes(), (0, V3::zero()));
     for (p, h, v) in tags {
         calm();
@@ -641,7 +641,7 @@ fn origin(tags: &Vec<(String, String, V3)>, g: &str) -> V3 {
 
 /// The node origin of `m`: its own pivot, else the scene default, resolved in world space.
 #[inline(never)]
-fn part_pivot(m: &Mesh, default_mode: u8) -> V3 {
+pub fn part_pivot(m: &Mesh, default_mode: u8) -> V3 {
     let (mode, at) = m.pivot.as_ref().map_or((default_mode, V3::zero()), |p| (p.mode, p.at));
     if mode == 1 {
         return at;
@@ -710,7 +710,7 @@ fn pictures(scene: Option<&Scene>, pics: &Vec<u32>, n: usize, bin: &mut Vec<u8>,
 
 /// `x` as a byte, as sRGB if it is linear light.
 #[inline(never)]
-fn level(x: Real, light: bool) -> u8 {
+pub fn level(x: Real, light: bool) -> u8 {
     (if light { crate::render::srgb(x) } else { x } * 255.0 + 0.5).to_usize().min(255) as u8
 }
 
@@ -1119,7 +1119,7 @@ type Mover<'a> = (usize, V3, V3, &'a Vec<Moved>);
 
 impl Take {
     #[inline(never)]
-    fn pose(&self, f: usize) -> &Rig {
+    pub fn pose(&self, f: usize) -> &Rig {
         rig_of(self.poses.at(f)).expect("a take holds skeletons")
     }
 
@@ -1138,7 +1138,7 @@ impl Take {
 
 /// The number of the skin for `t`. Parts that move alike share it.
 #[inline(never)]
-fn number<'a>(skins: &mut Vec<&'a Take>, t: &'a Take) -> usize {
+pub fn number<'a>(skins: &mut Vec<&'a Take>, t: &'a Take) -> usize {
     let mut k = 0;
     while k < skins.len() && skins.at(k).key != t.key {
         k = k.up();

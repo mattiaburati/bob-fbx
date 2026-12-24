@@ -106,7 +106,7 @@ _arm = cyl(0.03, 0.2, z0=0, segs=16) | remesh(0.012) | mat("coat", color=(0.8,0.
 
     def test_files_leave_the_strands_out(self):
         with TemporaryDirectory() as d:
-            for kind in ("glb", "stl", "obj", "3mf"):
+            for kind in ("glb", "stl", "obj", "3mf", "fbx"):
                 files = []
                 for op in ("", " | fur()"):
                     path = Path(d) / ("a." + kind)
