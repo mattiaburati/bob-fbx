@@ -5,6 +5,23 @@
 </picture>
 </h1>
 
+## Native FBX export for Bob
+
+This fork of [Andrew's Bob](https://github.com/Bndrwe/bob) writes binary FBX 7.4 directly, without a converter or the Autodesk SDK. It exports geometry, UVs, embedded textures, cameras, lights, skeletal animation and blend shapes.
+
+**[Download Pip.fbx](https://raw.githubusercontent.com/mattiaburati/bob-fbx/fbx-export/examples/pip.fbx)** · [Source scene](examples/game_character.pipe) · [FBX guide](docs/FBX.md) · [Import checks and build sizes](docs/FBX-checks.md)
+
+Pip has ten skinned meshes, 58 joints, six animation clips and a `blink` shape on the eyes. Try switching from `walk` to `turn` and back, then set `blink` to 1.
+
+Build from this branch using [Bazel on Linux](#building) or the [native builder for Windows and macOS](tools/native/README.md). The upstream installers, releases and binary in `dist/` below are for stock Bob. The [earlier Linux FBX build](https://github.com/mattiaburati/bob-fbx/tree/b9a94101c151ef92d773d4e67581bf1c59fb9d58/dist) predates the Maya and Unreal fixes.
+
+```sh
+bob spec fbx
+bob eval --shape blink=1 --out pip.fbx examples/game_character.pipe
+```
+
+## Upstream Bob
+
 **A 3D modeling, lighting and rendering engine for AI agents.** One 1.15 MB file, no dependencies.
 
 > **Bob is built for AI agents.** You tell your agent what you want; it writes a short Bob script,
