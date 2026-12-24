@@ -8,7 +8,7 @@ use crate::mesh::*;
 use crate::num::parse_f64;
 use crate::uv::{self, byte, decode_png, shrink};
 use crate::text::{find, has, is, parse_i64, parse_usize, st, Fixed, Piece, Quoted, Sep, which};
-use crate::{export, render};
+use crate::{export, render, fbx, fbx_shape};
 use crate::conv::{Strict, ToF64, ToUsize};
 use crate::at::cold::{At, AtMut, StrSpan};
 
@@ -19,8 +19,10 @@ const PROJECT_URL: &str = "https://github.com/Bndrwe/bob";
 struct Opts {
     json: bool,
     outs: Vec<String>,
-    /// `--format glb|stl|obj`: the type written by `--out`, whatever its name ends in.
+    /// `--format glb|stl|obj|3mf|fbx`: the type written by `--out`, whatever its name ends in.
     format: String,
+    /// A named FBX blend shape from each parameter override.
+    shapes: Vec<String>,
     renders: Vec<String>,
     scene: bool,
     /// `--visibility`: report per-part visible pixels in the JSON output.
@@ -158,7 +160,7 @@ fn usage() -> String {
 }
 
 fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
-    let mut o = Opts { json: false, outs: Vec::new(), format: String::new(), renders: Vec::new(), scene: false, visibility: false, spp: 0, size: (0, 0), script: st("-"), quiet: false, frames: 0, fps: 0, full: false, preview: false, strict: true, scripts: Vec::new(), sets: Vec::new(), variants: Vec::new(), out_dir: String::new(), exts: Vec::new() };
+    let mut o = Opts { json: false, outs: Vec::new(), format: String::new(), shapes: Vec::new(), renders: Vec::new(), scene: false, visibility: false, spp: 0, size: (0, 0), script: st("-"), quiet: false, frames: 0, fps: 0, full: false, preview: false, strict: true, scripts: Vec::new(), sets: Vec::new(), variants: Vec::new(), out_dir: String::new(), exts: Vec::new() };
     let mut i = start;
     while i < args.len() {
         calm();
@@ -191,7 +193,7 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                 }
                 i = i.plus(1);
             }
-            "--render" | "--set" | "--variant" | "--ext" | "--out-dir" | "--format" => {
+            "--render" | "--set" | "--shape" | "--variant" | "--ext" | "--out-dir" | "--format" => {
                 let v = next(i)?;
                 match a {
                     "--render" => {
@@ -206,11 +208,12 @@ fn parse_opts(args: &Vec<String>, start: usize) -> Result<Opts, String> {
                         o.renders.put(v);
                     }
                     "--set" => o.sets.put(v),
+                    "--shape" => o.shapes.put(v),
                     "--variant" => o.variants.put(v),
                     "--ext" => o.exts.put(st(v.as_str().span((v.as_bytes().first() == Some(&b'.')) as usize, v.len()))),
                     "--format" => {
-                        if !w!("glb").is(&v) && !w!("stl").is(&v) && !w!("obj").is(&v) && !w!("3mf").is(&v) {
-                            return Err(cat!(t!("--format expects glb, stl, obj or 3mf, not '"), v, w!("'")));
+                        if !w!("glb").is(&v) && !w!("stl").is(&v) && !w!("obj").is(&v) && !w!("3mf").is(&v) && !w!("fbx").is(&v) {
+                            return Err(cat!(t!("--format expects glb, stl, obj, 3mf or fbx, not '"), v, w!("'")));
                         }
                         o.format = v;
                     }
@@ -441,7 +444,7 @@ fn write_file(path: &str, data: &Vec<u8>) -> Result<(), String> {
 /// Evaluates the script as frame `f` of `n` at `fps` frames a second, with the command line's
 /// size and samples.
 #[inline(never)]
-fn eval_at(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usize) -> Result<(), String> {
+fn eval_at(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usize, sets: &Vec<String>) -> Result<(), String> {
     it.reset();
     it.strict = o.strict;
     if f == rl(0.0) && o.scene {
@@ -450,7 +453,7 @@ fn eval_at(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usize) 
     it.time = [f, rl(n.f64()), rl(fps.f64())];
     // Parts are kept if the script is going to run again: a clip has its frames or names in it.
     it.keep = (n > 1 || has(src, "frames") || has(src, "clips")) && !(o.outs.is_empty() && o.renders.is_empty()) && !o.sets.iter().any(|s| has(s, "\n"));
-    let prog = it.parsed(src, &o.sets)?;
+    let prog = it.parsed(src, sets)?;
     it.run(&prog)?;
     discard(prog);
     it.forget();
@@ -751,10 +754,10 @@ fn write_frame(img: render::Image, o: &Opts, k: usize, n: usize, fps: usize, wri
 }
 
 /// Runs the script for each of the `n` frames, and for the one after them, where a loop starts over.
-/// Gives how each part moves, for the GLB, and last how the camera does.
+/// Gives how each part moves, for GLB or FBX, and last how the camera does.
 #[unconfined]
 #[inline(never)]
-fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps: usize) -> Result<(Vec<export::Take>, Vec<Clip>), String> {
+fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps: usize, rec: &mut fbx::Recording) -> Result<(Vec<export::Take>, Vec<Clip>), String> {
     let mut takes: Vec<export::Take> = Vec::new();
     for i in 0..chosen.len().up() {
         takes.put(export::Take { name: chosen.get(i).map_or(String::new(), |j| st(&it.scene.parts.at(*j).0)), rest: Mesh::new(), poses: Vec::new(), key: 0, path: Vec::new() });
@@ -771,7 +774,7 @@ fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps
                 }
                 t.rest.drape(None);
             } else {
-                once(&mut it.scene.warn, cat!(name, t!(": changed after bind(), so the GLB has it as a still; bind last")));
+                once(&mut it.scene.warn, cat!(name, ": changed after bind(), so the ", if !rec.enabled { "GLB" } else { "FBX" }, " has it as a still; bind last"));
             }
         }
     }
@@ -803,9 +806,13 @@ fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps
                 break;
             }
             let now = if k == 0 { &scene } else { &it.scene };
+            rec.sample(&scene, now, k);
             for (i, t) in takes.iter_mut().enumerate() {
                 let part = now.part(&t.name);
                 if !t.rest.verts.is_empty() {
+                    if let Some(track) = rec.shapes.get_mut(i) {
+                        track.skin_sample(&t.rest, part, f == last && f > 0, &mut rec.limit)?;
+                    }
                     let p = match part.and_then(|m| m.mat.bind()) {
                         Some(b) if k == 0 || crate::rig::alike(&b.rig, t.poses.at(0)) => &b.rig,
                         _ => t.poses.at(k.minus(1)),
@@ -814,7 +821,14 @@ fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps
                     t.key = crate::rig::key(t.poses.at(k), t.key, true);
                 } else if t.path.len() == k {
                     let m = match chosen.get(i) {
-                        Some(j) => part.and_then(|now| crate::anim::motion(&scene.parts.at(*j).1.verts, &now.verts)),
+                        Some(j) => {
+                            let base = &scene.parts.at(*j).1;
+                            if let Some(track) = rec.shapes.get_mut(i) {
+                                track.sample(base, part, &t.path, f == last && f > 0, &mut rec.limit)?
+                            } else {
+                                part.and_then(|now| crate::anim::motion(&base.verts, &now.verts))
+                            }
+                        }
                         None => Some(export::seen(&now.camera)),
                     };
                     match m {
@@ -836,23 +850,108 @@ fn film(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps
     it.pick = 0;
     std::mem::swap(&mut scene, &mut it.scene);
     discard(scene);
-    for t in takes.iter_mut() {
-        if t.path.len() < k || t.key == 0 {
+    for (i, t) in takes.iter_mut().enumerate() {
+        if rec.shapes.get(i).is_some_and(|track| track.changed_skin) {
+            once(&mut it.scene.warn, cat!(&t.name, ": the FBX keeps the first mesh topology and skin weights across all frames"));
+        }
+        if t.path.len() < k || t.key == 0 || rec.shapes.get(i).is_some_and(|track| track.active()) {
             t.path = Vec::new();
         }
     }
+    if rec.changed_lights {
+        once(&mut it.scene.warn, t!("the FBX keeps the number and types of lights in the first frame").text());
+    }
     if !still.is_empty() && k > 1 {
-        once(&mut it.scene.warn, cat!(t!("the GLB has these as stills, for their shape changes over the frames:"), still));
+        let why = if !rec.enabled { "the GLB has these as stills, for their shape changes over the frames:" } else { "the FBX has these as stills, for their topology or presence changes over the frames:" };
+        once(&mut it.scene.warn, cat!(why, still));
     }
     discard(still);
     bad.map(|_| (takes, spans))
 }
 
-/// The GLB of `parts` with the clip of the `n` frames, or with those that the script names.
+/// Only decode maps needed by the selected FBX models. A missing environment
+/// should not prevent a mesh export. The same file can be a colour and a data map.
 #[unconfined]
-fn animated(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps: usize) -> Result<Vec<u8>, String> {
-    let (takes, mut spans) = film(it, chosen, src, o, n, fps)?;
-    let data = export::glb(&picked(&it.scene, chosen), Some(&it.scene), &takes, &mut spans, fps);
+fn fbx_images(sc: &Scene, chosen: &Vec<usize>) -> Result<Vec<(u8, bool, Img)>, String> {
+    let mut images: Vec<(u8, bool, Img)> = Vec::new();
+    for j in chosen {
+        let mt = &sc.parts.at(*j).1.mat;
+        for (i, ti) in mt.ti.iter().enumerate() {
+            let color = i == 0;
+            if *ti == 0 || images.iter().any(|entry| entry.0 == *ti && entry.1 == color) {
+                continue;
+            }
+            let path = sc.tex.at((*ti as usize).minus(1));
+            let bytes = std::fs::read(path).map_err(|e| cat!("can't read the picture ", path, ": ", &e))?;
+            let got = if bytes.starts_with(b"\x89PNG") { decode_png(&bytes, color) } else { decode_hdr(&bytes) };
+            let Some((w, h, px)) = got else {
+                return Err(cat!("FBX: expected a PNG or Radiance HDR image: ", path));
+            };
+            images.put((*ti, color, Img { w, h, px }));
+        }
+    }
+    Ok(images)
+}
+
+/// Each --shape setting runs a separate neutral variant of the same script.
+/// Match by part name, and require exactly the same polygon connectivity.
+#[unconfined]
+#[inline(never)]
+fn shape_variants(sc: &Scene, chosen: &Vec<usize>, src: &str, o: &Opts, takes: &Vec<export::Take>, tracks: &mut Vec<fbx_shape::Track>, limit: &mut usize) -> Result<(), String> {
+    let mut names: Vec<String> = Vec::new();
+    for setting in &o.shapes {
+        let parsed = parse(setting)?;
+        let Some(Stmt::Assign(name, _, _)) = parsed.first() else {
+            return Err(t!("--shape expects name=value").text());
+        };
+        if parsed.len() != 1 || names.iter().any(|s| is(s, name)) {
+            return Err(t!("--shape expects one distinct name=value per option").text());
+        }
+        names.put(st(name));
+        let mut variant = Interp::new();
+        let mut sets = o.sets.clone();
+        sets.put(st(setting));
+        eval_with_sets(&mut variant, src, o, rl(0.0), o.frames.max(1), if o.fps > 0 { o.fps } else { 30 }, &sets)?;
+        if export::unit_mm(&variant.scene.units) != export::unit_mm(&sc.units) {
+            return Err(cat!("--shape ", name, ": different units"));
+        }
+        let before = *limit;
+        for (i, j) in chosen.iter().enumerate() {
+            let t = takes.at(i);
+            let base = if t.poses.is_empty() { &*sc.parts.at(*j).1 } else { &*t.rest };
+            let Some(now) = variant.scene.part(&t.name) else {
+                return Err(cat!("--shape ", name, ": missing part ", &t.name));
+            };
+            let bind_ok = match (base.mat.bind(), now.mat.bind()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => crate::rig::alike(&a.rig, &b.rig) && b.rest.len() == now.verts.len() && b.mark == crate::rig::mark(&now.verts, 0),
+                _ => false,
+            };
+            if !fbx_shape::matches_mesh(base, now) || !bind_ok {
+                return Err(cat!("--shape ", name, ": incompatible topology or bind on ", &t.name));
+            }
+            tracks.at_mut(i).capture(base, now, st(name), false, limit)?;
+        }
+        if *limit == before {
+            return Err(cat!("--shape ", name, ": no selected vertex moved"));
+        }
+    }
+    Ok(())
+}
+
+/// The GLB or FBX with one take or all named clips.
+#[unconfined]
+#[inline(never)]
+fn animated(it: &mut Interp, chosen: &Vec<usize>, src: &str, o: &Opts, n: usize, fps: usize, as_fbx: bool) -> Result<Vec<u8>, String> {
+    let mut rec = fbx::Recording::new(as_fbx, chosen.len());
+    let (takes, mut spans) = film(it, chosen, src, o, n, fps, &mut rec)?;
+    let data = if as_fbx {
+        shape_variants(&it.scene, chosen, src, o, &takes, &mut rec.shapes, &mut rec.limit)?;
+        let images = fbx_images(&it.scene, chosen)?;
+        fbx::write(&picked(&it.scene, chosen), &it.scene, &takes, &mut spans, &rec, fps, &images)?
+    } else {
+        export::glb(&picked(&it.scene, chosen), Some(&it.scene), &takes, &mut spans, fps)
+    };
     for c in &spans {
         calm();
         if !c.name.is_empty() {
@@ -955,6 +1054,9 @@ fn eval_with(mut it: &mut Interp, chosen: &mut Vec<usize>, mut written: &mut Vec
     } else if let Some(i) = sc.parts.iter().position(|p| is(&p.0, &sc.last)) {
         chosen.put(i);
     }
+    if !o.shapes.is_empty() && !o.outs.iter().any(|p| is(&o.format, "fbx") || (o.format.is_empty() && ends_with_ci(p, ".fbx"))) {
+        return Err(t!("--shape needs an FBX output").text());
+    }
     for path in &o.outs {
         let fmt = if !o.format.is_empty() {
             o.format.as_str()
@@ -964,6 +1066,8 @@ fn eval_with(mut it: &mut Interp, chosen: &mut Vec<usize>, mut written: &mut Vec
             "obj"
         } else if ends_with_ci(path, ".glb") {
             "glb"
+        } else if ends_with_ci(path, ".fbx") {
+            "fbx"
         } else if ends_with_ci(path, ".3mf") {
             "3mf"
         } else {
@@ -976,10 +1080,11 @@ fn eval_with(mut it: &mut Interp, chosen: &mut Vec<usize>, mut written: &mut Vec
         } else if w!("3mf").is(fmt) {
             export::mf3(&picked(&it.scene, &chosen), &it.scene.units)?
         } else {
-            if it.scene.uv_maps() {
+            let as_fbx = is(fmt, "fbx");
+            if !as_fbx && it.scene.uv_maps() {
                 load_images(&mut it.scene)?;
             }
-            animated(&mut it, &chosen, src, o, n, fps)?
+            animated(&mut it, &chosen, src, o, n, fps, as_fbx)?
         };
         write_file(path, &data)?;
         written.put(st(path));
@@ -1258,8 +1363,14 @@ fn load_mesh(path: &str) -> Result<BoxMesh, String> {
 #[unconfined]
 #[inline(never)]
 fn eval_loaded(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usize) -> Result<(), String> {
+    eval_with_sets(it, src, o, f, n, fps, &o.sets)
+}
+
+#[unconfined]
+#[inline(never)]
+fn eval_with_sets(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usize, sets: &Vec<String>) -> Result<(), String> {
     let mut rounds = 0;
-    let mut res = eval_at(it, src, o, f, n, fps);
+    let mut res = eval_at(it, src, o, f, n, fps, sets);
     while !it.missing_assets.is_empty() && rounds < 1000 {
         let wanted = std::mem::take(&mut it.missing_assets);
         let mut added = false;
@@ -1288,7 +1399,7 @@ fn eval_loaded(it: &mut Interp, src: &str, o: &Opts, f: Real, n: usize, fps: usi
             break;
         }
         rounds = rounds.plus(1);
-        res = eval_at(it, src, o, f, n, fps);
+        res = eval_at(it, src, o, f, n, fps, sets);
     }
     res
 }

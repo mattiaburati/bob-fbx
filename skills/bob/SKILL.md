@@ -1,13 +1,13 @@
 ---
 name: bob
-description: Model 3D parts and scenes with Bob, a headless modeler and path tracer. Use to make solid parts for printing, GLB models for three.js or Blender, or rendered product shots, from a short script.
+description: Model 3D parts and scenes with Bob, a headless modeler and path tracer. Use to make solid parts for printing, GLB and FBX models for 3D tools, or rendered product shots from a short script.
 ---
 
 # Modeling with Bob
 
 Run `bob spec` first: the grammar, shapes, operations, materials, lights, pitfalls and an example.
 Read `bob spec materials`, `scene`, `anim`, `rig` (skeletons, poses, characters that move),
-`sculta` (gears, threads, text, lofts, deforms, copies) or `cli` only when you need them. Through
+`sculta` (gears, threads, text, lofts, deforms, copies), `fbx` or `cli` only when you need them. Through
 MCP the same steps are the tools `spec`, `eval`, `render` (it shows you the PNG) and `inspect`.
 
 ## The loop
@@ -54,5 +54,7 @@ render(size=(800,800), spp=64)
   `180 / z2` degrees when `z2` is even.
 - Trees, characters, water, node groups for a game engine, motion or realistic outdoor renders: read
   `scenes.md`, in this folder, first.
+- For binary FBX use `bob eval --scene --out model.fbx model.pipe`. Include `--shape blink=1`
+  for a parameterized shape with fixed topology. See `bob spec fbx` for skinning and animation.
 - three.js and Blender read the GLB directly (Y-up). `tools/blender/bob_import.py` imports a `--scene`
   GLB or a `.pipe` with Bob's shaders rebuilt as node materials.

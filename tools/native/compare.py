@@ -4,7 +4,7 @@
     BOB=dist/bob-linux-x86_64 python3 tools/native/compare.py make same.json      on Linux
     BOB=target/bob-windows-x86_64.exe python3 tools/native/compare.py check same.json
 
-For every case, task and example that is the report and the exported GLB and OBJ, without the times; then two small
+For every case, task and example that is the report and the exported GLB, OBJ and FBX, without the times, then two small
 pictures, traced on the processor."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -42,7 +42,8 @@ def run(args, out):
 
 def export(script):
     with tempfile.TemporaryDirectory() as d:
-        return [run(["--full", "--scene", "--out", str(out), script], out) for out in (Path(d, "o.glb"), Path(d, "o.obj"))]
+        files = [Path(d, "o." + ext) for ext in ("glb", "obj", "fbx")]
+        return [run(["--full", "--scene", "--out", str(out), script], out) for out in files]
 
 
 def picture(script):
