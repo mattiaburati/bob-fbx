@@ -5,17 +5,36 @@
 </picture>
 </h1>
 
-**A 3D modeling, lighting and rendering engine for AI agents.** One 1.16 MB file, no dependencies.
+## bob-fbx
+
+This fork of [Bob](https://github.com/Bndrwe/bob) writes **binary FBX 7.4** directly.
+It exports meshes, UVs, embedded textures, groups, pivots, instances, lights, cameras,
+skeletal animation, named clips and blend shapes. See the [FBX guide](docs/FBX.md) for
+examples, importer checks and limitations.
+
+On Linux x86-64, run the included build from this checkout.
+
+```sh
+(cd dist && sha256sum -c SHA256SUMS)
+chmod +x dist/bob-linux-x86_64
+./dist/bob-linux-x86_64 spec fbx
+./dist/bob-linux-x86_64 eval --shape blink=1 --out pip.fbx examples/game_character.pipe
+```
+
+In Blender, use **File → Import → FBX**. The example has six actions and a `blink` shape key
+on the eyes. To build for Windows or macOS see [Native builds](tools/native/README.md).
+
+**Bob is a 3D modeling, lighting and rendering engine for AI agents.**
 
 > **Bob is built for AI agents.** You tell your agent what you want; it writes a short Bob script,
 > reads the checks Bob sends back, fixes its own mistakes and hands you the model, picture or video.
 > To edit by hand, open Bob's files in Blender or any 3D tool.
 
-**[Download the latest release](https://github.com/bndrwe/bob/releases/latest)** or [install in one
-line](#how-to-use-it). If you want to support future work on Bob,
-[buy me a coffee](https://buymeacoffee.com/bndrw88). Setup and capability questions: [FAQ](docs/FAQ.md).
+[Upstream Bob releases](https://github.com/bndrwe/bob/releases/latest) and the original installers
+refer to the parent project. For FBX, use the build above or compile this checkout.
+[Support Bob's original author](https://buymeacoffee.com/bndrw88) · [FAQ](docs/FAQ.md).
 
-- **Small:** one static binary of 1,159,280 bytes, no dependencies.
+- The Linux program is one static executable with no runtime dependencies.
 - **Fast:** on Bob's 31-part benchmark set, up to 409x faster than Blender (218x on average) and
   up to 3.1x faster than Sculta (2.0x on average) ([numbers and limits](#benchmarks)). Many cuts
   on one big part stay fast: a 384x192 sphere with 268 overlapping crater cuts builds in about 2 s,
@@ -26,7 +45,7 @@ line](#how-to-use-it). If you want to support future work on Bob,
 - **Fur, weather and buildings:** `fur()` grows hair, grass or plush on any part, `snow()`, `rain()`,
   `fog()` and `wind()` fill the air, and
   `mat("windows")` puts lit rooms behind the glass of a whole street of houses.
-- **Moving characters:** skeletons, walk cycles, hair and straps that swing, and GLB files with
+- **Moving characters:** skeletons, walk cycles, hair and straps that swing, and GLB and FBX files with
   named clips for game engines.
 - **Made for agents:** the core language fits on one screen (`bob spec`, about 1,000 tokens), and
   every part comes back with compact checks an agent can read (closed solid, holes, volume, size,
@@ -41,17 +60,9 @@ line](#how-to-use-it). If you want to support future work on Bob,
 
 You don't need to learn Bob. Your agent does.
 
-**1. Install it.** Paste this to your coding agent (Claude Code, Codex, Cursor, or any agent with a
-shell):
-
-```
-Install Bob from github.com/bndrwe/bob by running its installer: tools/install.sh on Linux or
-macOS, tools/install.ps1 in PowerShell on Windows. Then run `bob spec` to learn the language.
-```
-
-It runs on Linux and in cloud agents, on Windows and on macOS, as one small program each. Using Claude Desktop, Cursor
-or another MCP app? The installer also sets up Bob's [MCP server](tools/mcp/README.md) and prints
-the line to add.
+**1. Set up Bob.** Put this fork's executable on your path as `bob` or `bob.exe`.
+Run `bob spec` for the language and `bob spec fbx` for FBX options. In an MCP app, use
+[this checkout's server](tools/mcp/README.md) with `BOB` set to the absolute path of that executable.
 
 **2. Ask for what you want, in plain words.**
 
@@ -81,7 +92,7 @@ The agent reads that, attaches the handle, and runs it again:
 
 One solid part with one hole through it (`g=1`, the handle loop). Then Bob renders the scene.
 
-**4. Get your files.** Pictures as PNG, animations as GIF or video, and models as GLB, STL, OBJ
+**4. Get your files.** Pictures as PNG, animations as GIF or video, and models as FBX, GLB, STL, OBJ
 or 3MF for Blender, a 3D printer, a game engine or a web page.
 
 **See it live.** `bob-live scene.pipe` opens the scene in a live window on Windows, Linux and macOS
@@ -93,7 +104,9 @@ and Bob rebuilds it, usually in well under a second. To edit by hand, open the G
 brings in its materials, camera and lights ([details](#using-bobs-files-in-other-tools)).
 
 <details>
-<summary><b>Install it yourself</b></summary>
+<summary><b>Original Bob installers and downloads (upstream releases)</b></summary>
+
+These commands install upstream Bob. For this fork's FBX features, use the [instructions above](#bob-fbx).
 
 On Linux or macOS:
 
@@ -196,7 +209,7 @@ More scenes are in [examples/](examples).
   UVs, through cuts, joins and poses and into the GLB, or boxed onto any mesh with none
   (`tools/totex.py` converts photos).
 - **Fur and grass:** `part | fur(length=, density=, curl=)` grows strands when the picture is made: coats, grass,
-  carpet or plush. They follow poses and bend in the `wind()`. GLB, STL and OBJ files leave the strands out.
+  carpet or plush. They follow poses and bend in the `wind()`. FBX, GLB, STL and OBJ files leave the strands out.
 - **Weather:** `snow()`, `rain()` (it wets what faces up, with puddles) and `fog()` in real sizes and speeds,
   lit by the lamps and the sun of the scene, with halos and beams. Fur and weather render on the CPU.
 - **Buildings:** `mat("windows")` puts rooms and lamps behind the glass, and `grime=` ages brick and concrete.
@@ -218,11 +231,12 @@ More scenes are in [examples/](examples).
   ([below](#animation)).
 - **Characters:** skeletons for a person, a bird, a four-legged animal or your own, poses, feet that
   stay planted, automatic skinning, ready-made motions (walk, run, idle, jump, wave, flap) and
-  hair, ears and straps that swing. The GLB has the skin and one or more named clips (`bob spec rig`,
+  hair, ears and straps that swing. GLB and FBX support skins and named clips (`bob spec rig`,
   [walk_cycle.pipe](examples/walk_cycle.pipe), [game_character.pipe](examples/game_character.pipe)).
 - **Export:** compact GLB with PBR materials, lights and camera (corners that share a position and
   normal share one vertex, 16-bit indices when the mesh fits, and photo-texture paths in the
-  material extras), plus STL and OBJ. A scene with only a camera and lights still exports a valid GLB.
+  material extras), [FBX](docs/FBX.md), STL, 3MF and OBJ. A scene with only a camera and lights
+  still exports a valid GLB or FBX.
 
 The language follows Sculta-Pipe (Sculta was formerly Forma), and Sculta scripts that use only
 operations and options Bob has run unchanged, colours included.
@@ -238,7 +252,9 @@ looping GIF, `clip.y4m` a video (`ffmpeg -i clip.y4m clip.mp4`) and `f.png` numb
 
 ## Using Bob's files in other tools
 
-- **Blender, three.js, Unity, Unreal, Godot:** use GLB. It carries meshes, PBR materials, lights
+- For FBX in Blender or Godot, use `bob eval --scene --out scene.fbx scene.pipe`.
+  [FBX export](docs/FBX.md) supports skinning, animated transforms and relative shape keys.
+- **Blender, three.js, Unity, Unreal, Godot:** GLB carries meshes, PBR materials, lights
   and the camera. In Blender: File > Import > glTF. The GLB has no UVs (Bob boxes textures on in
   world space); for an engine that needs them, `python3 tools/glb_uv.py in.glb out.glb` adds them
   with the same box projection.
@@ -319,7 +335,7 @@ Prerequisites are in [bench/README.md](bench/README.md).
   (a separate download, `bob-gpu`),
   [Metal on Apple Silicon](tools/metal/README.md) and [CUDA/OptiX on Windows with an NVIDIA card](tools/optix/README.md).
 - **Imports:** OBJ and STL, with `load("file.obj")` (`yup=true` turns Y-up files).
-- **Exports:** GLB, OBJ, STL and 3MF.
+- **Exports:** FBX 7.4 binary, GLB, OBJ, STL and 3MF.
 - **Sculta scripts:** scripts that use only operations and options Bob has run unchanged. An
   unknown option is an error that names it, never a silent change.
 - **Materials:** one per part. `a | add(b)` keeps `a`'s and warns; keep differently coloured
